@@ -1,0 +1,5 @@
+.env
+tars_memory.db
+__pycache__/
+*.pyc
+.vscode/
