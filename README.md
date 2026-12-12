@@ -1,99 +1,33 @@
-TARS
-
-TARS is my personal desktop AI assistant built for Windows 11. Instead of living inside a heavy browser tab or a bulky chat window, TARS sits quietly on the desktop as a small floating orb and a bottom-center command capsule (inspired by the Dynamic Island).
-
-Hit Alt + Space from anywhere on your PC, type or speak what you need, and TARS handles it—whether that's adjusting volume, checking unread WhatsApp messages, drafting an email, controlling Spotify, or clicking through apps on the screen.
-
-What It Can Do
-
-Cozy Desktop UI (PySide6): A minimal corner orb (hud_orb.py) that shows what TARS is doing in real time, paired with a glassmorphic command pill (tars_island.py) that slides in when you need it and gets out of the way when you don't.
-
-Multi-Model Brain with Auto-Fallback: Runs on a chained LLM setup starting with the NVIDIA Nemotron stack (nemotron-3-ultra-550b-a55b and fallbacks), with automatic switching to OpenRouter, Groq, and Gemini if a model hits a rate limit or times out.
-
-31 Built-in PC & Web Tools:
-
-System & Media: Set exact volume/brightness, mute, play/pause/skip media, and launch Spotify Liked Songs.
-
-Apps & Browsers: Open or close apps, switch windows/tabs, and route websites to specific Chrome profiles.
-
-Screen Vision & UI Autopilot: Look at the current screen to answer questions, click buttons, scroll, type, and complete multi-step UI tasks.
-
-Messaging & Productivity: Check unread WhatsApp messages, send messages, draft Gmail emails, and even hold multi-turn conversations with web AIs.
-
-Memory & Reminders: Saves personal notes, reminders, and live countdown timers locally in SQLite (tars_memory.db).
-
-Voice & Text Support: Click the mic icon in the pill to speak commands and hear TARS reply, or type silently. You can also run TARS in classic terminal mode if you prefer.
-
-Modular Personality: Behavior, rules, and PC environment details are stored in plain Markdown files (SOUL.md, AGENTS.md, PC_ENV.md) and loaded live on every command.
-
-Project Structure
-
-TARS/
-├── tars_app.py       # Main desktop launcher (connects UI + Brain + Voice via QThreads)
-├── tars.py           # Core brain chain, tool router, safety guards, and CLI mode
-├── tars_island.py    # Bottom-center Dynamic Island command capsule
-├── hud_orb.py        # Floating corner status orb
-├── pc_tools.py       # All 31 desktop, browser, WhatsApp, media, and vision tools
-├── ui_engine.py      # Screen automation and UI interaction helpers
-├── voice.py          # Mic calibration, speech recognition, and TTS
-├── memory.py         # Local SQLite database for memories, reminders, and timers
-├── SOUL.md           # Assistant personality and tone
-├── AGENTS.md         # Tool usage guidelines and rules
-└── PC_ENV.md         # Local machine setup and app/profile context
-
-
-Setup & Running Locally
-
-1. Clone the repo
-
-git clone https://github.com/NotRachittt/Tars.git
+Why I Built TARSMost AI assistants force you to switch tabs, copy-paste context, and do all the clicking yourself. I wanted something that actually feels like a quiet, reliable sidekick right on Windows 11.Instead of a bulky chat window, TARS sits out of your way as a floating corner orb and a smoked-glass command capsule (inspired by the Dynamic Island). Press Alt + Space from any app, type or speak what you need in natural English or Hinglish, and TARS handles it—from adjusting system settings and managing Chrome profiles to reading your screen, checking WhatsApp, or running multi-step UI tasks.Key Features1. Cozy Desktop HUD (PySide6 + Windows 11 DWM)Floating Corner Orb (hud_orb.py): Always-on, non-intrusive status indicator that reacts smoothly to states (IDLE, LISTENING, EXECUTING, SPEAKING) and voice cadence.Dynamic Island Command Capsule (tars_island.py): Glides in at the bottom-center on Alt + Space, displays live tool execution status (e.g., Thinking... → Running set volume...), floating replies, a one-click mic button, and an instant Stop (■) kill-switch.Zero-Freeze Multi-Threading (tars_app.py): All LLM calls, tool executions, and voice loops run on background QThread workers so the UI stays locked at 60 FPS.2. Multi-Provider Brain with Automatic FallbackIf a model hits a rate limit, timeout, or API error, TARS automatically falls back to the next provider without breaking your flow:NVIDIA Nemotron Stack (Ultra 550B -> Super VL 120B -> Lightning 30B)
+        │
+        ▼  (if rate-limited / timeout)
+OpenRouter (Optional)
+        │
+        ▼
+Groq Buckets (gpt-oss-120b -> qwen3.8-27b -> gpt-oss-20b)
+        │
+        ▼
+Gemini 3.5 Flash-Lite (Emergency Backup Brain)
+3. 31 Built-in PC, Browser & Web ToolsTARS doesn't just chat—it takes action across your PC:CategoryWhat TARS Can DoSystem & MediaSet exact volume/brightness, mute/unmute, play/pause/skip media, and launch Spotify Liked Songs in Brave.Apps & WindowsOpen or close apps, switch active windows, switch browser tabs, and wait for pages to load.Smart Chrome RoutingLaunch specific Chrome profiles (TARS, Ranchoo, etc.) with built-in guards so personal and assistant sessions never mix up.Screen Vision & UI AutopilotSee what's on your screen, answer questions about it, click/double-click/right-click elements, scroll, type, press shortcuts, and execute multi-step UI goals autonomously.Messaging & EmailCheck unread WhatsApp messages, send WhatsApp Desktop messages, draft Gmail emails, and even run multi-turn conversations with web AIs.Local Memory & TimeRemember facts permanently, manage pending reminders, and run live countdown timers stored locally in SQLite (tars_memory.db).4. Built-in Safety & Persona ArchitectureModular Prompting: Personality, rules, and PC environment live cleanly in SOUL.md, AGENTS.md, and PC_ENV.md—reloaded live on every command.Hard Safety Guards: Prevents accidental closing of protected windows (like VS Code or Terminal) when an app isn't explicitly named, and enforces strict Chrome profile routing.Controls & ShortcutsActionTriggerSummon / Hide Command IslandAlt + Space (works globally across Windows)Toggle IslandLeft-click the Corner OrbVoice CommandClick the 🎙 button inside the pillAbort Running TaskClick the ■ Stop buttonQuit TARSRight-click the Corner Orb → ExitProject StructureTARS/
+├── tars_app.py        # Main desktop launcher (wires UI, threads, voice & brain)
+├── tars.py            # Core multi-provider LLM brain, tool router & CLI mode
+├── tars_island.py     # Bottom-center Dynamic Island command capsule (PySide6)
+├── hud_orb.py         # Floating corner status orb with audio reactivity
+├── pc_tools.py        # 31 Windows, browser, WhatsApp, vision & UI automation tools
+├── ui_engine.py       # Screen vision & UI interaction helpers
+├── voice.py           # Mic calibration, speech-to-text & TTS voice engine
+├── memory.py          # SQLite persistence for memories, reminders & timers
+├── SOUL.md            # TARS personality & tone guidelines
+├── AGENTS.md          # Tool-usage rules & decision logic
+├── PC_ENV.md          # Local PC environment & profile mapping
+└── .gitignore         # Keeps .env and tars_memory.db private
+Getting Started1. Clone the repositorygit clone https://github.com/NotRachittt/Tars.git
 cd Tars
-
-
-2. Install dependencies
-
-Make sure you have Python 3.10+ installed, then install the required packages:
-
-pip install PySide6 python-dotenv openai groq google-genai
-
-
-(Depending on the tools/voice modules you use, you may also need your local audio and automation packages like pyautogui, pillow, etc.)
-
-3. Add your API keys
-
-Create a .env file in the root folder (this file is git-ignored so your keys stay private):
-
-NVIDIA_API_KEY=your_nvidia_key_here
-GROQ_API_KEY=your_groq_key_here
-GEMINI_API_KEY=your_gemini_key_here
-# Optional:
-OPENROUTER_API_KEY=your_openrouter_key_here
-
-
-4. Launch TARS
-
-To start the full desktop experience (Corner Orb + Cozy Island):
-
-python tars_app.py
-
-
-If you want to run the classic terminal-only voice/text mode:
-
-python tars.py
-
-
-Quick Controls
-
-Alt + Space — Summon or hide the TARS Island from anywhere on Windows.
-
-Click Corner Orb — Toggle the Island open/closed.
-
-Right-Click Corner Orb — Cleanly exit TARS.
-
-Mic Button (🎙) — Speak a command; TARS executes it and replies in voice.
-
-Esc — Tuck the Island away.
-
-Privacy Note
-
-Your .env (API keys) and tars_memory.db (saved memories and reminders) are kept strictly local and excluded via .gitignore.
+2. Install dependenciespip install PySide6 python-dotenv openai groq google-genai
+(Install any additional audio/automation packages used by voice.py and pc_tools.py, such as pyautogui, SpeechRecognition, etc.)3. Configure environment variablesCreate a .env file in the root folder (this file is git-ignored so your keys stay private):NVIDIA_API_KEY=your_nvidia_api_key
+GROQ_API_KEY=your_groq_api_key
+GEMINI_API_KEY=your_gemini_api_key
+OPENROUTER_API_KEY=optional_openrouter_key
+4. Run TARSDesktop HUD Mode (Recommended):python tars_app.py
+Classic Terminal Mode (Voice / Text CLI):python tars.py
+Roadmap[x] Core multi-LLM brain with automatic fallback chain[x] 31 PC, browser, WhatsApp & screen-vision tools[x] Cozy Dynamic Island HUD + Floating Corner Orb (PySide6)[x] Async threaded engine wiring with live tool telemetry[ ] Hands-free background wake-word (Hey TARS) for Desktop HUD[ ] Silent .pyw launcher & Windows auto-startup support[ ] Live screenshot preview & expanded history drawer
