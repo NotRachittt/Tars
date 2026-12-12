@@ -350,8 +350,8 @@ def _gemini_emergency_fallback(enriched_prompt: str, live_system_prompt: str) ->
 messages = [{"role": "system", "content": build_system_prompt()}]
 
 
-def process_command(user_input: str, voice_mode: bool):
-    """User ke text ya voice command ko live prompts + brain + tools se execute karke reply deta hai."""
+def process_command(user_input: str, voice_mode: bool = False, status_cb=None, stop_event=None) -> str:
+    """User ke text ya voice command ko live prompts + brain + tools se execute karke reply return karta hai."""
     global messages
     live_system_prompt = build_system_prompt()
     messages[0]["content"] = live_system_prompt
@@ -364,6 +364,12 @@ def process_command(user_input: str, voice_mode: bool):
     last_used_brain = ""
     try:
         for _ in range(25):
+            if stop_event and stop_event.is_set():
+                return "Task rok diya Boss."
+
+            if status_cb:
+                status_cb("Thinking...")
+
             msg, used_model = _call_brain_with_fallback(messages)
             if used_model != last_used_brain:
                 print(f"[TARS Brain]: {used_model}")
@@ -390,7 +396,14 @@ def process_command(user_input: str, voice_mode: bool):
                 break
 
             for tc in msg.tool_calls:
+                if stop_event and stop_event.is_set():
+                    return "Task rok diya Boss."
+
                 fn_name = tc.function.name
+                if status_cb:
+                    pretty_name = fn_name.replace("_", " ")
+                    status_cb(f"Running {pretty_name}...")
+
                 try:
                     fn_args = json.loads(tc.function.arguments or "{}")
                 except json.JSONDecodeError:
@@ -427,12 +440,16 @@ def process_command(user_input: str, voice_mode: bool):
         err_lower = str(e).lower()
         if any(k in err_lower for k in ["429", "rate_limit", "400", "404", "422", "timeout", "tool_use_failed"]):
             try:
+                if status_cb:
+                    status_cb("Switching to Gemini backup...")
                 reply_text = _strip_thinking(_gemini_emergency_fallback(enriched_input, live_system_prompt))
                 messages.append({"role": "assistant", "content": reply_text})
             except Exception as ge:
                 print(f"\n[Error]: {ge}\n")
+                reply_text = f"Error aaya Boss: {ge}"
         else:
             print(f"\n[Error]: {e}\n")
+            reply_text = f"Error aaya Boss: {e}"
 
     if reply_text:
         print(f"\nTARS: {reply_text}\n")
@@ -444,6 +461,8 @@ def process_command(user_input: str, voice_mode: bool):
         while tail and tail[0].get("role") != "user":
             tail.pop(0)
         messages = [messages[0]] + tail
+
+    return reply_text
 
 
 def _is_wake_phrase(text: str) -> bool:
@@ -462,69 +481,70 @@ def _strip_wake_greeting(text: str) -> str:
     return cleaned
 
 
-loaded_prompts = [f for f in PROMPT_FILES if _read_prompt_file(f)]
-active_chain_str = " -> ".join(f"{p}:{m}" for p, m, _ in BRAIN_CHAIN)
-print("=========================================")
-print("  TARS v2.4 Online! (Autonomous PA Multi-Turn Engine)")
-print(f"  Prompts: {', '.join(loaded_prompts) if loaded_prompts else 'DEFAULT FALLBACK'}")
-print(f"  Chain: {active_chain_str} -> gemini")
-print("=========================================")
-mode_choice = input("Mode choose karo -> [1] Voice Mode (Default)  [2] Text Mode: ").strip()
-VOICE_MODE = mode_choice != "2"
+if __name__ == "__main__":
+    loaded_prompts = [f for f in PROMPT_FILES if _read_prompt_file(f)]
+    active_chain_str = " -> ".join(f"{p}:{m}" for p, m, _ in BRAIN_CHAIN)
+    print("=========================================")
+    print("  TARS v2.4 Online! (Autonomous PA Multi-Turn Engine)")
+    print(f"  Prompts: {', '.join(loaded_prompts) if loaded_prompts else 'DEFAULT FALLBACK'}")
+    print(f"  Chain: {active_chain_str} -> gemini")
+    print("=========================================")
+    mode_choice = input("Mode choose karo -> [1] Voice Mode (Default)  [2] Text Mode: ").strip()
+    VOICE_MODE = mode_choice != "2"
 
-if VOICE_MODE:
-    calibrate_mic()
-    print("\n[Voice Commands]: 'Bye TARS' = Standby | 'TARS' = Wake Up | 'Shutdown TARS' / Ctrl+C = Exit\n")
-    greeting = "TARS online hai Boss. Bataiye, kya kaam shuru karein?"
-    print(f"TARS: {greeting}\n")
-    speak(greeting)
+    if VOICE_MODE:
+        calibrate_mic()
+        print("\n[Voice Commands]: 'Bye TARS' = Standby | 'TARS' = Wake Up | 'Shutdown TARS' / Ctrl+C = Exit\n")
+        greeting = "TARS online hai Boss. Bataiye, kya kaam shuru karein?"
+        print(f"TARS: {greeting}\n")
+        speak(greeting)
 
-    standby = False
-    try:
+        standby = False
+        try:
+            while True:
+                heard = listen(standby=standby)
+                if not heard:
+                    continue
+
+                print(f"You: {heard}")
+                low = heard.lower()
+
+                if any(k in low for k in ["shutdown tars", "shut down tars", "exit tars", "quit tars", "शटडाउन"]):
+                    bye_msg = "Shutting down Boss. Milte hain."
+                    print(f"\nTARS: {bye_msg}\n")
+                    speak(bye_msg)
+                    break
+
+                if standby:
+                    if _is_wake_phrase(low):
+                        standby = False
+                        rem_cmd = _strip_wake_greeting(heard)
+                        if len(rem_cmd) >= 3:
+                            process_command(rem_cmd, voice_mode=True)
+                        else:
+                            wake_msg = "Ji Boss, sun raha hoon. Bataiye?"
+                            print(f"\nTARS: {wake_msg}\n")
+                            speak(wake_msg)
+                    continue
+
+                if any(k in low for k in ["bye tars", "goodbye tars", "standby mode", "so ja tars", "बाय टार्स"]):
+                    standby = True
+                    sleep_msg = "Thik hai Boss, standby mode mein ja raha hoon. Jab zaroorat ho bas TARS bol dena."
+                    print(f"\nTARS: {sleep_msg}\n")
+                    speak(sleep_msg)
+                    continue
+
+                process_command(heard, voice_mode=True)
+
+        except KeyboardInterrupt:
+            print("\nTARS: Offline ja raha hoon Boss.")
+    else:
+        print("\n[Text Mode Active]: Band karne ke liye 'bye tars' likho.\n")
         while True:
-            heard = listen(standby=standby)
-            if not heard:
+            user_input = input("You: ").strip()
+            if not user_input:
                 continue
-
-            print(f"You: {heard}")
-            low = heard.lower()
-
-            if any(k in low for k in ["shutdown tars", "shut down tars", "exit tars", "quit tars", "शटडाउन"]):
-                bye_msg = "Shutting down Boss. Milte hain."
-                print(f"\nTARS: {bye_msg}\n")
-                speak(bye_msg)
+            if "bye tars" in user_input.lower():
+                print("\nTARS: Thik hai Boss, standby mode mein ja raha hoon. Jab zaroorat ho bula lena!")
                 break
-
-            if standby:
-                if _is_wake_phrase(low):
-                    standby = False
-                    rem_cmd = _strip_wake_greeting(heard)
-                    if len(rem_cmd) >= 3:
-                        process_command(rem_cmd, voice_mode=True)
-                    else:
-                        wake_msg = "Ji Boss, sun raha hoon. Bataiye?"
-                        print(f"\nTARS: {wake_msg}\n")
-                        speak(wake_msg)
-                continue
-
-            if any(k in low for k in ["bye tars", "goodbye tars", "standby mode", "so ja tars", "बाय टार्स"]):
-                standby = True
-                sleep_msg = "Thik hai Boss, standby mode mein ja raha hoon. Jab zaroorat ho bas TARS bol dena."
-                print(f"\nTARS: {sleep_msg}\n")
-                speak(sleep_msg)
-                continue
-
-            process_command(heard, voice_mode=True)
-
-    except KeyboardInterrupt:
-        print("\nTARS: Offline ja raha hoon Boss.")
-else:
-    print("\n[Text Mode Active]: Band karne ke liye 'bye tars' likho.\n")
-    while True:
-        user_input = input("You: ").strip()
-        if not user_input:
-            continue
-        if "bye tars" in user_input.lower():
-            print("\nTARS: Thik hai Boss, standby mode mein ja raha hoon. Jab zaroorat ho bula lena!")
-            break
-        process_command(user_input, voice_mode=False)
+            process_command(user_input, voice_mode=False)
